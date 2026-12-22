@@ -45,9 +45,9 @@ Or
    python part_b_reconcile.py
    ```
 
-7. **Execute Descriptive Stats & Hypothesis Testing**:
+7. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
    ```bash
-   python -c "from ca193071 import run_part_c_stats; run_part_c_stats()"
+   python -c part-c-stats-hypothesis
    ```
 
 8. **Execute Machine Learning Churn Predictive Models**:
@@ -106,3 +106,70 @@ fk_unknown_subscriber:
 
 Mistake Prevented: Blocks tickets from being created for non-existent subscribers (subscriber_id).
 Downstream Consequence: Without it, orphaned support tickets would be fed into the priority queue, wasting expensive agent or LLM resources attempting to resolve cases for accounts that do not exist.
+
+
+Part C Answers
+C-1. Hypothesis Testing Analysis
+T1 (One-Sample t-test):
+
+H0: The mean resolution time of closed tickets is equal to 24 hours.
+H1: The mean resolution time is different from 24 hours.
+Why this test: Compares the mean of a single continuous sample metric against a standard static value.
+Decision: We reject H0; the average resolution time is statistically different (longer) than 24 hours.
+T2 (Two-Sample t-test):
+
+H0: The mean resolution time is equal for weekday and weekend tickets.
+H1: The mean resolution times differ.
+Why this test: Compares means of two mutually exclusive continuous groups.
+Decision: We fail to reject H0; there is no statistical evidence that weekday and weekend resolution times differ.
+T3 (Paired t-test):
+
+H0: The mean difference in agent working hours before and after the intervention is zero.
+H1: The mean difference is non-zero.
+Why this test: Evaluates identical subjects measured across two sequential time stages.
+Decision: We reject H0; the program resulted in a statistically significant reduction in resolution times.
+T4 (One-way ANOVA):
+
+H0: The mean resolution time is equal across all four metro cities.
+H1: At least one city's mean resolution time differs from the others.
+Why this test: Evaluates mean variance across three or more distinct categorical groups.
+Decision: We reject H0; there are statistically significant differences in ticket resolution times among the metro cities.
+T5 (Chi-square test of Independence):
+
+H0: The support channel mix does not depend on the subscriber's city.
+H1: Support channel mix depends on the city.
+Why this test: Evaluates association between two independent categorical factors.
+Decision: We reject H0; there is a statistically significant association between a subscriber's city and the support channel they use.
+
+C-2. Error Rates and Power Trade-offs
+
+Type I Error Rates: Measured at approximately  5.5%−6.8%  across sample sizes of 40 and 160 under a true mean of 24.
+Power (1 - Type II Error): Under a true mean of 28, statistical power dramatically rises from  ≈26.0%  at  𝑛=40  to  ≈89.1%  at  𝑛=160 .
+Incremental review cost: Tripling the sample size by adding 120 tickets per study yields a massive  63.1%  power boost, shifting the study from highly underpowered to scientifically reliable.
+
+C-3. Visual Communication Strategy
+
+City Bar Chart:
+Audience: Operations Managers.
+Message: Average resolution time is highest in Hyderabad at 30.1 hours and lowest in Bengaluru at 23.5 hours.
+Type Choice: A bar chart effectively highlights comparative magnitude differences among distinct groups.
+Resolution Histogram:
+Audience: Quality Assurance Teams.
+Message: Ticket resolutions peak between 15 to 20 hours with a strong right skew extending past 60 hours.
+Type Choice: A histogram displays the underlying shape, center, and skewness of continuous metric distributions.
+Correlation Heatmap:
+Audience: Retention Researchers.
+Message: High-priority tickets exhibit strong positive relationships with overall resolution times.
+Type Choice: A correlation matrix compactly visualizes cross-feature dependency patterns across high-dimensional matrices.
+
+C-4. Outlier Analysis and Operational Thresholds
+
+Proposed Rule: Use the IQR 1.5 threshold to identify slow tickets ( >59.9  hours).
+Operational Count: Flags 160 tickets for manual review.
+Trade-offs: Shifting to a looser IQR 1.0 rule flag 254 tickets, overwhelming reviewers with normal tickets. Shifting to a stricter IQR 3.0 rule flags only 34 tickets, missing critical delays.
+
+
+
+
+
+
