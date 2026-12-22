@@ -27,9 +27,12 @@ Execute each command sequentially from your terminal/repository root to reconstr
    ```
 
 4. **Load Cleaned Datasets & Build Care Database**:
-   Run the database generation script (`ba7bbd7c` cell logic in Colab or exported file):
    ```bash
-   python -c "from ba7bbd7c import build_database; build_database()"
+   python build_database.py
+   ```
+Or 
+```bash
+   python build_db.py
    ```
 
 5. **Execute SQLite Analytical Queries**:
@@ -71,3 +74,35 @@ Execute each command sequentially from your terminal/repository root to reconstr
     ```bash
     streamlit run app.py
     ```
+
+
+
+
+B-1. Engine Selection and Set Operations Trade-offs
+Engine Selection on 100 Million Rows: For a nightly job scaling up to 100 million rows, DuckDB is the clear and optimal engine choice. Although our measurements on a small mock table show SQLite, pandas, and DuckDB all executing within milliseconds, DuckDB's vectorized query execution engine and columnar layout allow it to aggregate large volumes of data with massive speed. SQLite is fundamentally a row-oriented, single-threaded OLTP database which degrades rapidly during deep analytic aggregations, and Pandas requires loading the entire dataset into memory, which would lead to an Out-Of-Memory (OOM) crash on 100 million rows.
+UNION vs UNION ALL: In query q05, UNION ALL counts 1,501 rows because it keeps all records from both sets without checking for duplicates. UNION counts 1,261 rows because it applies an expensive deduplication step to discard intersecting records.
+Use UNION ALL when you need an absolute sum of both events or when you know the underlying sets are mutually exclusive (which saves sorting/deduplication overhead).
+Use UNION when you require unique memberships across multiple subqueries and must strictly eliminate overlapping duplicate records.
+
+
+Part B-2. Constraint Error Prevention and Downstream Impacts
+fk_unknown_plan:
+
+Mistake Prevented: Prevents assigning non-existent plans (such as P99) to a subscriber record.
+Downstream Consequence: Without this check, subsequent data warehouse runs would encounter missing prices and features, causing key metrics (like total monthly revenue) to be calculated incorrectly or causing unhandled exceptions during inner joins.
+pk_duplicate:
+
+Mistake Prevented: Enforces unique primary keys for every subscriber (subscriber_id), blocking duplicate registrations under the same ID.
+Downstream Consequence: Without this restriction, multiple distinct customer profiles would share the same unique ID, resulting in non-deterministic record merges, inaccurate customer counts, and duplicate rows in downstream business reports.
+unique_phone:
+
+Mistake Prevented: Rejects duplicate phone numbers across different subscriber accounts.
+Downstream Consequence: Without it, distinct customers could register with identical phone numbers, leading to security breaches where sensitive billing alerts, one-time passwords, or personal support details are sent to the wrong individual.
+not_null_name:
+
+Mistake Prevented: Prevents inserting subscriber records that lack an associated customer name (NULL).
+Downstream Consequence: Without it, downstream automation tools would crash when trying to generate personalized invoices, or generate empty customer fields in automated outreach, emails, and retention dashboards.
+fk_unknown_subscriber:
+
+Mistake Prevented: Blocks tickets from being created for non-existent subscribers (subscriber_id).
+Downstream Consequence: Without it, orphaned support tickets would be fed into the priority queue, wasting expensive agent or LLM resources attempting to resolve cases for accounts that do not exist.
