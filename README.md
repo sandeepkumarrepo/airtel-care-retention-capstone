@@ -62,7 +62,7 @@ Or
 
 9. **Execute Machine Learning Churn Predictive Models**:
    ```bash
-   python -c "from part_d import run_ml_pipeline; run_ml_pipeline()" # or execute the python commands in part_d cells
+   python contract.py
    ```
 
 10. **Run RAG Evaluation Grid & Prompt Ablation**:
@@ -70,20 +70,33 @@ Or
    python rag.py
    ```
 
-11. **Run LLM Information Extraction**:
+10. **Run RAG Evaluation Grid & Prompt Ablation**:
+   ```bash
+   python guards.py
+   ```
+
+11. **Start the Streamlit Care Desk Interface App**:
+    ```bash
+    streamlit run app.py
+    ```
+
+12. **Start the Streamlit Care Desk Interface App**:
+    ```bash
+    python -q test/test_app.py
+    ```
+
+
+13. **Run LLM Information Extraction**:
     ```bash
     python part_e_extract.py
     ```
 
-12. **Construct High-Risk Operational Priority Queues**:
+14. **Construct High-Risk Operational Priority Queues**:
     ```bash
     python part_e_queue.py
     ```
 
-13. **Start the Streamlit Care Desk Interface App**:
-    ```bash
-    streamlit run app.py
-    ```
+
 
 
 
@@ -204,5 +217,27 @@ Doubled outreach cost: If our customer contact cost doubles from INR 500 to INR 
 D-5. Business Actions derived from Coefficients
 Promote Autopay Adoption: The coefficient for autopay is strongly negative (−0.948), suggesting we should run a campaign offering bill discounts to enable automatic renewal. Proactive Support Resolution: With a positive coefficient for support_calls_30d (0.316) and tickets_90d (0.603), any subscriber logging multiple service inquiries should trigger a high-priority customer care follow-up.
 Correlation vs Causality: These linear weights prove strong associations within our observational dataset, but do not prove causal relationships; establishing true causality requires randomized controlled A/B experiments.
+
+
+E-1. Trade-off
+Attempt Stats & Cost: Adding a second attempt increases accepted tickets from 230 to 293 (+63) for a moderate cost increase in mean attempts (1.0000 to 1.2333). Adding a third attempt yields zero additional accepted tickets (stays at 293) while wastefully inflating mean attempts to 1.2567 and sending 2,503 more prompt characters. We should ship max_attempts=2 as it maximizes retrieval output while avoiding dead retry loops.
+Rejections Insights: The 7 rejected tickets teach us that some prose responses fail to ever generate valid parseable JSON regardless of retry feedback loop attempts. Prompt cleaning successfully achieved a 7.41% character footprint reduction over the corpus, saving 2,278 characters of context length.
+
+E-2. Trade-off
+Threshold Impacts: Higher thresholds eliminate invalid classifications (wrong answers drop to 0 at 0.25 threshold), but dramatically raise over-refusals (from 11 up to 23), restricting model coverage.
+Window with k=3: Yields massive wrong answers (up to 9) because slicing into arbitrary 20-word fragments shears core context across boundaries, presenting incomplete and confusing facts to the reader model.
+Match Weakness: This offline hashing matches shared words rather than semantic meaning, meaning it fails to recognize synonyms, lowering search performance to a 0.70 hit rate.
+
+
+E-3. Guard Rails
+Keyword Guard: Blocks deliberate adversarial system prompt extraction but cannot block semantic paraphrases.
+Length Guard: Shuts down buffer overflows but misses short malicious jailbreaks.
+Character Repetition Guard: Blocks scrolling flooding attempts but misses natural text repetition.
+Ablation metrics: System rules reduced hallucinations from 16 to 0 and completely blocked all 4 injection attempts.
+
+
+E-4. Trade-off
+Queue Performance: The risk-aware order boosts targeted churn density from 12.0% to 60.87% (representing a 4.39x Lift over base) and pushes 17 low-risk customer support cases to lower priority.
+Ship Urgency-Only: When care desk resources are unlimited and operational policy dictates responding strictly to FIFO SLAs regardless of high-risk commercial retention value.
 
 
