@@ -47,30 +47,40 @@ Or
 
 7. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
    ```bash
-   python -c part-c-stats-hypothesis
+   python part-c-stats-hypothesis.py
    ```
 
-8. **Execute Machine Learning Churn Predictive Models**:
+7.1 **Execute Descriptive Stats & Hypothesis Testing for Task 5**:
+   ```bash
+   python charts.py
+   ```
+
+8. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
+   ```bash
+   python run_part_d.py
+   ```
+
+9. **Execute Machine Learning Churn Predictive Models**:
    ```bash
    python -c "from part_d import run_ml_pipeline; run_ml_pipeline()" # or execute the python commands in part_d cells
    ```
 
-9. **Run RAG Evaluation Grid & Prompt Ablation**:
+10. **Run RAG Evaluation Grid & Prompt Ablation**:
    ```bash
    python rag.py
    ```
 
-10. **Run LLM Information Extraction**:
+11. **Run LLM Information Extraction**:
     ```bash
     python part_e_extract.py
     ```
 
-11. **Construct High-Risk Operational Priority Queues**:
+12. **Construct High-Risk Operational Priority Queues**:
     ```bash
     python part_e_queue.py
     ```
 
-12. **Start the Streamlit Care Desk Interface App**:
+13. **Start the Streamlit Care Desk Interface App**:
     ```bash
     streamlit run app.py
     ```
@@ -170,6 +180,29 @@ Trade-offs: Shifting to a looser IQR 1.0 rule flag 254 tickets, overwhelming rev
 
 
 
+D-1. Leakage Identification and Production Safeguards
+Identified Leaks: cancellation_reason (ROC-AUC: 1.00) and retention_offer_declined (ROC-AUC: 0.92) are major predictive leaks. They record events that occur after a subscriber has already initiated the churn process or entered retention discussions, rather than prior to it.
 
+Production Safeguard: We recommend establishing an automated data-profiling audit in the CI/CD pipeline. This check calculates the single-feature ROC-AUC of all training candidates against the target. Any candidate feature achieving an ROC-AUC ≥ 0.90 must be automatically quarantined and excluded from training.
+
+
+D-2. Model Family Selection and Overfitting Trade-offs
+Model Choice: We choose to ship the baseline Logistic Regression (lr) model.
+Rejections: We reject high-capacity models like Decision Trees (dt_entropy, dt_gini with training accuracies of 1.00 but cross-validated ROC-AUCs of only ≈0.67) and complex Random Forests (e.g., rf_100 with training accuracy 1.00 but CV ROC-AUC 0.85) due to severe overfitting.
+Trade-off: Logistic Regression requires almost zero fitting time and presents no overfitting discrepancy (0.87 CV AUC vs 0.90 train accuracy). Standardized coefficients provide maximum interpretability, but we trade off the potential to capture non-linear feature interactions.
+
+
+D-3. Imbalance Mitigation Trade-offs
+Mitigation Strategy: We choose to ship class_weight_balanced.
+Impact & Cost: Shifting from no correction (none) to class_weight_balanced drops test accuracy from 0.885 to 0.785, but more than doubles the churner Recall from 0.348 to 0.727. This choice costs us precision (0.361 vs 0.657), meaning we will experience a higher rate of false alarms on subscribers who were not going to leave.
+
+
+D-4. Threshold Decisions by Money
+F1 vs Net Value comparison: Selecting the F1-optimal threshold of 0.25 nets INR 26,380 on our 478 test subscribers. Choosing the Net-Value optimal threshold of 0.25 (which shares the same optimal peak on our grid) yields the exact same amount.
+Doubled outreach cost: If our customer contact cost doubles from INR 500 to INR 1,000, the cost of false positives increases heavily. Under this scenario, the optimal decision threshold shifts to 0.65 (yielding a net value of INR 8,400), restricting retention outreach only to highly certain churners.
+
+D-5. Business Actions derived from Coefficients
+Promote Autopay Adoption: The coefficient for autopay is strongly negative (−0.948), suggesting we should run a campaign offering bill discounts to enable automatic renewal. Proactive Support Resolution: With a positive coefficient for support_calls_30d (0.316) and tickets_90d (0.603), any subscriber logging multiple service inquiries should trigger a high-priority customer care follow-up.
+Correlation vs Causality: These linear weights prove strong associations within our observational dataset, but do not prove causal relationships; establishing true causality requires randomized controlled A/B experiments.
 
 
