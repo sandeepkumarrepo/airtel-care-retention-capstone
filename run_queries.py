@@ -15,3 +15,10 @@ for name, sql in zip(parts[1::2], parts[2::2]):
     df = pd.read_sql_query(sql.strip().rstrip(";"), con)
     df.to_csv("outputs/sql_%s.csv" % name, index=False)
     print(name, df.shape)
+
+con.close()
+
+# Copy q09_features output to outputs/subscriber_features.csv
+import shutil
+shutil.copy("outputs/sql_q09_features.csv", "outputs/subscriber_features.csv")
+print("Features successfully copied to outputs/subscriber_features.csv")

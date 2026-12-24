@@ -1,5 +1,11 @@
+import sys
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
+
+# Dynamically insert the project root into sys.path to resolve local module imports like 'guards'
+project_root = str(Path(__file__).resolve().parent.parent)
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
@@ -8,7 +14,10 @@ def ask(at, question):
     at.button(key="ask").click().run()
 
 def test_app_flow():
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = AppTest.from_file(APP, default_timeout=30)
+    # Ensure the AppTest environment can also locate local modules under the project root folder
+    at.secrets["PYTHONPATH"] = project_root
+    at.run()
     assert not at.exception
 
     # Q1: valid telecom question

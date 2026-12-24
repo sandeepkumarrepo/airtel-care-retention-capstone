@@ -16,82 +16,96 @@ Execute each command sequentially from your terminal/repository root to reconstr
    python generate_data.py
    ```
 
-2. **Ingest Raw Ticket API Records**:
+2 **mock llm**:
+   ```bash
+   python mock_llm.py
+   ```
+
+3. **Mock API Data**:
+   ```bash
+   python mock_api.py
+   ```
+
+
+3. **Ingest Raw Ticket API Records**:
    ```bash
    python part_a_ingest.py
    ```
 
-3. **Clean Subscriber Base & Run Imputation Experiments**:
+4. **Check Schema**:
+   ```bash
+   python schema_check.py
+   ```
+
+
+5. **Clean Subscriber Base & Run Imputation Experiments**:
    ```bash
    python part_a_clean.py
    ```
 
-4. **Load Cleaned Datasets & Build Care Database**:
-   ```bash
-   python build_database.py
-   ```
-Or 
+6. **Load Cleaned Datasets & Build Care Database**:
+  
 ```bash
    python build_db.py
    ```
 
-5. **Execute SQLite Analytical Queries**:
+7. **Execute SQLite Analytical Queries**:
    ```bash
    python run_queries.py
    ```
 
-6. **Run SQL vs Pandas/DuckDB Reconciliation**:
+8. **Run SQL vs Pandas/DuckDB Reconciliation**:
    ```bash
    python part_b_reconcile.py
    ```
 
-7. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
+9. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
    ```bash
    python part-c-stats-hypothesis.py
    ```
 
-7.1 **Execute Descriptive Stats & Hypothesis Testing for Task 5**:
+10 **Execute Descriptive Stats & Hypothesis Testing for Task 5**:
    ```bash
    python charts.py
    ```
 
-8. **Execute Descriptive Stats & Hypothesis Testing for Task 1 to Task 4**:
+11. **Module D **:
    ```bash
-   python run_part_d.py
+   python part_d_model.py
    ```
 
-9. **Execute Machine Learning Churn Predictive Models**:
+12. **Execute Machine Learning Churn Predictive Models**:
    ```bash
    python contract.py
    ```
 
-10. **Run RAG Evaluation Grid & Prompt Ablation**:
+13. **Run RAG Evaluation Grid & Prompt Ablation**:
    ```bash
    python rag.py
    ```
 
-10. **Run RAG Evaluation Grid & Prompt Ablation**:
+14. **Run RAG Evaluation Grid & Prompt Ablation**:
    ```bash
    python guards.py
    ```
 
-11. **Start the Streamlit Care Desk Interface App**:
+15. **Start the Streamlit Care Desk Interface App**:
     ```bash
     streamlit run app.py
     ```
 
-12. **Start the Streamlit Care Desk Interface App**:
+16. **Start the Streamlit Care Desk Interface App**:
     ```bash
-    python -q test/test_app.py
+    pytest -q tests/test_app.py
     ```
 
 
-13. **Run LLM Information Extraction**:
+17. **Run LLM Information Extraction**:
     ```bash
     python part_e_extract.py
     ```
 
-14. **Construct High-Risk Operational Priority Queues**:
+18. **Construct High-Risk Operational Priority Queues**:
     ```bash
     python part_e_queue.py
     ```
