@@ -5,6 +5,13 @@ import requests
 import pandas as pd
 import numpy as np
 
+try:
+    from IPython.display import display
+except ImportError:
+    def display(*args, **kwargs):
+        for arg in args:
+            print(arg)
+
 # Fallback MockTicketAPI definition so the script runs correctly even if mock_llm doesn't export it
 try:
     from mock_llm import MockTicketAPI

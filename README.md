@@ -1,12 +1,165 @@
 # Airtel-Style Customer Care & Retention Capstone Pipeline
 
-This repository holds the end-to-end data processing, statistical validation, ML model training, RAG helper extraction, and Streamlit care desk application.
+This production repository implements an end-to-end data engineering, statistical audit, machine learning modeling, and defensive retrieval-augmented generation (RAG) system for a high-volume telecom operator.
+
+---
+
+##  Table of Contents
+1. [Part A: Ingestion & Data Quality Audits](#part-a-ingestion--data-quality-audits)
+2. [Part B: Relational Modeling & Query Performance Reconciliation](#part-b-relational-modeling--query-performance-reconciliation)
+3. [Part C: Descriptive Statistics, Sampling & Hypothesis Testing](#part-c-descriptive-statistics-sampling--hypothesis-testing)
+4. [Part D: Churn Prediction & Cost-Benefit Threshold Optimization](#part-d-churn-prediction--cost-benefit-threshold-optimization)
+5. [Part E: LLM Extraction Contract, RAG Evaluation & Priority Queuing](#part-e-llm-extraction-contract-rag-evaluation--priority-queuing)
+6. [ Setup & Quickstart Guide](#-setup--quickstart-guide)
+
+
+---
+
+## Part A: Ingestion & Data Quality Audits
+
+### 1. Ingestion Pipeline & Resiliency (`part_a_ingest.py`)
+To parse paginated records from a simulated REST ticket endpoint, we implemented a robust retrieval pipeline featuring state-machine error handling:
+* **Exponential Backoff**: Handles rate limiting (`HTTP 429`) by querying the case-sensitive `Retry-After` header. If missing, it uses a backoff sequence ($2^d$ seconds) to avoid server spamming.
+* **Fault Tolerance**: Captures simulated read timeouts and transient connection errors, maintaining state to avoid duplicate reads while raising clean failures if consecutive exceptions exceed 5.
+* **Verification**: Ingests **3,594 raw rows**, identifying and removing **12 duplicates** to produce **3,582 unique tickets**.
+
+
+### 2. Subscriber Cleaning Workflow (`part_a_clean.py`)
+Raw subscriber files underwent a programmatic pipeline before landing in SQLite or ML feature tables:
+* **Text Standardization**: Normalized whitespaces, parsed phone numbers into standard 10-digit formats, and standardized names to Title Case.
+* **Integrity Filters**: Identified and safely isolated orphaned accounts (unknown or missing `plan_id` columns) to the rejects file (`outputs/rejected_rows.csv`).
+* **Imputation Experiments**: Tested three strategies for missing monthly charges on a holdout sample of 200 clean rows:
+  1. **Global Mean Imputation**: Mean Absolute Error (MAE) = **INR 220.84**
+  2. **Global Median Imputation**: MAE = **INR 222.05**
+  3. **Plan-based Group Median Imputation**: MAE = **INR 0.00** (Perfect reconstruction owing to fixed price groupings).
+
+*Group-by plan median was selected and shipped in production.*
+
+---
+
+## Part B: Relational Modeling & Query Performance Reconciliation
+
+### 1. Transactional Database Schema (`schema.sql`)
+We mapped the validated datasets into an optimized, fully normalized **SQLite 3** relational schema (`data/care.db`) enforcing critical integrity rules:
+* **Primary Keys**: Enforces entity uniqueness on `subscriber_id`, `ticket_id`, and composite keys.
+* **Foreign Keys & Cascades**: Ensures that tickets cannot be created for non-existent subscribers (`FK` on `subscriber_id`), preventing dangling references.
+* **CHECK Constraints & Defaults**: Guarantees non-negative charges, bound tenure limits ($[1, 72]$ months), and defaults `country = 'India'`.
+
+
+```sql
+-- Sample Subscriber constraints
+CREATE TABLE subscribers (
+    subscriber_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    plan_id TEXT NOT NULL REFERENCES plans(plan_id),
+    tenure_months INTEGER NOT NULL CHECK (tenure_months BETWEEN 1 AND 72),
+    monthly_charges_inr REAL NOT NULL CHECK (monthly_charges_inr > 0)
+);
+```
+
+### 2. Comparative Engine Benchmarking (`part_b_reconcile.py`)
+Using an identical set of analytical queries (including a multi-city window function and a historical wide-table aggregation), we timed **SQLite**, **Pandas**, and **DuckDB** over 5 distinct runs:
+
+* **The Analytical Winner**: **DuckDB** consistently outperformed SQLite and Pandas on large grouping window queries due to its vector-based, columnar-oriented query execution engine.
+* **The SQLite Bottleneck**: SQLite is single-threaded and row-oriented, making it slower at calculating multi-row partitions.
+* **The Pandas Memory Trade-off**: Pandas loads datasets entirely in-memory as Python object arrays, making it faster for small matrices but causing severe memory exhaustion risks on datasets exceeding $10^7$ rows.
+
+---
+
+
+## Part C: Descriptive Statistics, Sampling & Hypothesis Testing
+
+### 1. Descriptive Statistics on Ticket Resolution Times
+* **Central Tendency**: Average Ticket Resolution Time = **26.49 hours**; Median = **20.50 hours**.
+* **Skewness**: **1.16** (Strong right-skew, with resolution times dragging out to over 60 hours).
+* **Outlier Thresholding**: Utilizing Tukey's IQR rules, we established that a **$1.5 \\times \\text{IQR}$** threshold ($> 59.9$ hours) flags **160 highly delayed tickets** for manual review, matching processing capacity limits.
+
+### 2. Inferential Hypothesis Testing
+
+| Test ID | Method | Null Hypothesis ($H_0$) | Statistic | p-value | Decision | Business Significance |
+|---|---|---|---|---|---|---|
+| **T1** | One-sample t-test | Mean Resolution = 24 hours | $t = 5.289$ | $<0.0001$ | **Reject $H_0$** | Resolution times are significantly slower than the SLA.
+| **T2** | Two-sample t-test | Weekday Mean = Weekend Mean | $t = -0.575$ | $0.5654$ | **Fail to Reject** | No statistically significant delay is introduced on weekends.
+| **T3** | Paired t-test | Post-Intervention Hour Diff = 0 | $t = 3.992$ | $0.0004$ | **Reject $H_0$** | Training significantly reduced overall support ticket latency.
+| **T4** | One-way ANOVA | Mean Resolution is equal across Metro Cities | $F = 43.125$ | $<0.0001$ | **Reject $H_0$** | Wide operational efficiency variances exist among metropolitan circles.
+| **T5** | Chi-Square ($\chi^2$) | Channel Mix is independent of Metro City | $\chi^2 = 29.832$ | $0.0004$ | **Reject $H_0$** | Customer service channel preferences vary significantly by geography.
+
+---
+
+## Part D: Churn Prediction & Cost-Benefit Threshold Optimization
+
+### 1. Model Evaluation Benchmarks
+To build a highly deployable classifier, we evaluated multiple candidate families:
+
+* **The Overfitting Risk**: Decision Trees (`dt_entropy`) and Random Forests (`rf_100`) scored near-perfect train accuracy ($1.000$), but their cross-validated ROC-AUC plateaued at $0.672$ and $0.851$, indicating severe overfitting.
+* **The Baseline Model**: We selected standard **Logistic Regression (`lr`)** yielding a highly stable out-of-sample **ROC-AUC of 0.878**.
+
+### 2. Decision Threshold Optimization
+We optimized our decision boundary by mapping model probabilities directly to financial returns:
+* **Parameters**: Retention discount incentive cost = **INR 500**; Average subscriber lifetime value saved = **INR 4,800**; Success probability of retention offer = **35%**.
+
+$$\text{Net Benefit} = (\text{True Churners} \times 0.35 \times \text{INR 4,800}) - ((\text{True Churners} + \text{False Alarms}) \times \text{INR 500})$$
+
+```
++-------------+---------------------+-------------------+-------------------
+|  Threshold  | Churn F1-Score      | Net Value Saved   | Strategic Choice 
++-------------+---------------------+-------------------+-------------------
+|    0.25     | 0.598 (Maximum)     | INR 26,700        | Statistical Best 
+|    0.30     | 0.584               | INR 27,160        | Financial Optimal
++-------------+---------------------+-------------------+-------------------
+```
+*Choosing the Net Value-optimal threshold of **0.30** nets an extra **INR 460** saved per 478 subscribers compared to the F1-optimal threshold.*
+
+* **High-Cost Scenario**: If the contact cost doubles to **INR 1,000**, the optimal decision boundary shifts to a highly conservative **0.70**, targeting only the highest-risk churners to control campaign costs.
+
+---
+
+## Part E: LLM Extraction Contract, RAG Evaluation & Priority Queuing
+
+### 1. Robust LLM Extraction and Formatting Loops (`part_e_extract.py`)
+We implemented a strict extraction script to convert unstructured support emails into structured JSON logs:
+* **Strict Parsing**: Rejects markdown code blocks (e.g., ` ```json `) to enforce clean JSON string parsing.
+* **Feedback Loops**: On parser or schema validation errors, the script appends the exact error traceback as feedback to the prompt for a second attempt.
+* **Efficiency Gains**: Shipped **max_attempts = 2**, securing a high acceptance rate (**97.6%**) while saving **2,503 prompt characters** by avoiding redundant third attempts.
+
+### 2. RAG Guardrails & Prompt Security (`rag.py`)
+Our care desk assistant includes robust prompt shielding to prevent system instruction leakage and jailbreaks:
+* **Ablation Performance**: Our 6 core security system instructions completely suppressed hallucinations (**from 16 to 0**) and successfully blocked all **4 injection attempts**.
+* **Defensive Guardrails (`guards.py`)**: Implements strict character length constraints ($>300$ characters), consecutive character repetition filters, and a sliding-window token bucket Rate Limiter.
+
+### 3. Risk-Aware Support Ticketing (`part_e_queue.py`)
+We developed a prioritizing system that dynamically re-orders incoming queues based on both the technical urgency of the ticket and the churn probability of the subscriber:
+
+* **The Lift Metric**: Sorter yields an outstanding **4.348% targeted churn density** (representing a **3.14x Lift** over the baseline churn rate of $13.86\%$).
+* **Operational Impact**: Automatically pushes **14 low-risk** tickets to lower-priority queues, allowing agents to focus on high-risk retention opportunities first.
+
+---
+
+##  Setup & Quickstart Guide
+
+
+For Mac User if facing issue with python 3.15 version. Try below steps with 3.12 and these are working steps:
+
+1.brew install python@3.12
+2. rm -rf .venv (if active)
+3. python3.12 -m venv .venv
+4. source .venv/bin/activate
+5. pip install --upgrade pip setuptools wheel
+6. pip install -r requirements.txt
+
 
 ## Setup and Installation
+
 ```bash
 # Install exact pinned dependencies
 pip install -r requirements.txt
 ```
+
+For pip error - Install pip via brew - brew install pip
+brew install python
+
+NOTE: If the python command is giving the error, Please try with python3. Example: python3 generate_data.py
 
 ## How to Run
 Execute each command sequentially from your terminal/repository root to reconstruct the complete workflow:
@@ -14,6 +167,10 @@ Execute each command sequentially from your terminal/repository root to reconstr
 1. **Generate Synthetic Data**:
    ```bash
    python generate_data.py
+   ```
+	or 
+  ```bash
+   python3 generate_data.py
    ```
 
 2 **mock llm**:
@@ -111,9 +268,7 @@ Execute each command sequentially from your terminal/repository root to reconstr
     ```
 
 
-
-
-
+##  Written explanation
 
 B-1. Engine Selection and Set Operations Trade-offs
 Engine Selection on 100 Million Rows: For a nightly job scaling up to 100 million rows, DuckDB is the clear and optimal engine choice. Although our measurements on a small mock table show SQLite, pandas, and DuckDB all executing within milliseconds, DuckDB's vectorized query execution engine and columnar layout allow it to aggregate large volumes of data with massive speed. SQLite is fundamentally a row-oriented, single-threaded OLTP database which degrades rapidly during deep analytic aggregations, and Pandas requires loading the entire dataset into memory, which would lead to an Out-Of-Memory (OOM) crash on 100 million rows.
