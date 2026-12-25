@@ -141,11 +141,16 @@ We developed a prioritizing system that dynamically re-orders incoming queues ba
 
 For Mac User if facing issue with python 3.15 version. Try below steps with 3.12 and these are working steps:
 
-1.brew install python@3.12
+1. brew install python@3.12
+
 2. rm -rf .venv (if active)
+
 3. python3.12 -m venv .venv
+
 4. source .venv/bin/activate
+
 5. pip install --upgrade pip setuptools wheel
+
 6. pip install -r requirements.txt
 
 
